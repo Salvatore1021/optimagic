@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from optimagic.exceptions import InvalidScalingError
@@ -43,30 +45,59 @@ def test_pre_process_scaling_invalid_type():
 
 
 def test_pre_process_scaling_invalid_dict_key():
-    with pytest.raises(InvalidScalingError, match="Invalid scaling options of type:"):
+    with pytest.raises(InvalidScalingError, match="wrong_key"):
         pre_process_scaling(scaling={"wrong_key": "start_values"})  # ty:ignore[invalid-argument-type, invalid-key]
 
 
 def test_pre_process_scaling_invalid_dict_value():
-    with pytest.raises(InvalidScalingError, match="Invalid clipping value:"):
+    with pytest.raises(InvalidScalingError, match="clipping_value"):
         pre_process_scaling(scaling={"clipping_value": "invalid"})  # ty:ignore[invalid-argument-type]
 
 
 def test_scaling_options_invalid_method_value():
-    with pytest.raises(InvalidScalingError, match="Invalid scaling method:"):
+    with pytest.raises(InvalidScalingError, match="method"):
         ScalingOptions(method="invalid")  # ty:ignore[invalid-argument-type]
 
 
 def test_scaling_options_invalid_clipping_value_type():
-    with pytest.raises(InvalidScalingError, match="Invalid clipping value:"):
+    with pytest.raises(InvalidScalingError, match="clipping_value"):
         ScalingOptions(clipping_value="invalid")  # ty:ignore[invalid-argument-type]
 
 
 def test_scaling_options_invalid_magnitude_value_type():
-    with pytest.raises(InvalidScalingError, match="Invalid scaling magnitude:"):
+    with pytest.raises(InvalidScalingError, match="magnitude"):
         ScalingOptions(magnitude="invalid")  # ty:ignore[invalid-argument-type]
 
 
-def test_scaling_options_invalid_magnitude_value_range():
-    with pytest.raises(InvalidScalingError, match="Invalid scaling magnitude:"):
-        ScalingOptions(magnitude=-1)
+@pytest.mark.parametrize("value", [-1, 0, float("nan")])
+def test_scaling_options_invalid_magnitude_value_range(value):
+    with pytest.raises(InvalidScalingError, match="magnitude"):
+        ScalingOptions(magnitude=value)
+
+
+@pytest.mark.parametrize("value", [-1, 0, float("nan")])
+def test_scaling_options_invalid_clipping_value_range(value):
+    with pytest.raises(InvalidScalingError, match="clipping_value"):
+        ScalingOptions(clipping_value=value)
+
+
+def test_scaling_options_reports_all_invalid_options():
+    with pytest.raises(InvalidScalingError) as excinfo:
+        ScalingOptions(method="invalid", clipping_value=-1, magnitude="invalid")  # ty:ignore[invalid-argument-type]
+    msg = str(excinfo.value)
+    assert "method" in msg
+    assert "clipping_value" in msg
+    assert "magnitude" in msg
+
+
+def test_scaling_options_str_option_is_converted():
+    scaling = ScalingOptions(clipping_value="0.5", magnitude="2")  # ty:ignore[invalid-argument-type]
+    assert isinstance(scaling.clipping_value, float)
+    assert scaling.clipping_value == 0.5
+    assert isinstance(scaling.magnitude, float)
+    assert scaling.magnitude == 2.0
+
+
+def test_scaling_options_validation_works_in_replace():
+    with pytest.raises(InvalidScalingError, match="magnitude"):
+        replace(ScalingOptions(), magnitude=-1)

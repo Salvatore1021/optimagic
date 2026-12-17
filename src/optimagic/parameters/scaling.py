@@ -1,11 +1,19 @@
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
+import pydantic
 from typing_extensions import NotRequired
 
 from optimagic.exceptions import InvalidScalingError
+from optimagic.typing import DEFAULT_PYDANTIC_CONFIG, PositiveFloat, validated_dataclass
 
 
+def _scaling_options_error(e: pydantic.ValidationError) -> Exception:
+    msg = f"The following scaling options are invalid:\n\n{e}"
+    return InvalidScalingError(msg)
+
+
+@validated_dataclass(config=DEFAULT_PYDANTIC_CONFIG, make_error=_scaling_options_error)
 @dataclass(frozen=True)
 class ScalingOptions:
     """Scaling options in optimization problems.
@@ -20,16 +28,13 @@ class ScalingOptions:
     """The method used for scaling. Can be "start_values" or "bounds". Default is
     "start_values"."""
 
-    clipping_value: float = 0.1
+    clipping_value: PositiveFloat = 0.1
     """The minimum value to which elements are clipped to avoid division by zero. Must
     be a positive number. Default is 0.1."""
 
-    magnitude: float = 1.0
+    magnitude: PositiveFloat = 1.0
     """A factor by which the scaled parameters are multiplied to adjust their magnitude.
     Must be a positive number. Default is 1.0."""
-
-    def __post_init__(self) -> None:
-        _validate_attribute_types_and_values(self)
 
 
 class ScalingOptionsDict(TypedDict):
@@ -78,26 +83,3 @@ def pre_process_scaling(
             ) from e
 
     return scaling
-
-
-def _validate_attribute_types_and_values(options: ScalingOptions) -> None:
-    if options.method not in ("start_values", "bounds"):
-        raise InvalidScalingError(
-            f"Invalid scaling method: {options.method}. Valid methods are "
-            "'start_values' and 'bounds'."
-        )
-
-    if (
-        not isinstance(options.clipping_value, int | float)
-        or options.clipping_value <= 0
-    ):
-        raise InvalidScalingError(
-            f"Invalid clipping value: {options.clipping_value}. Clipping value "
-            "must be a positive number."
-        )
-
-    if not isinstance(options.magnitude, int | float) or options.magnitude <= 0:
-        raise InvalidScalingError(
-            f"Invalid scaling magnitude: {options.magnitude}. Scaling magnitude "
-            "must be a positive number."
-        )
